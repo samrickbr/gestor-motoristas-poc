@@ -1036,10 +1036,13 @@ function stripFingerprint(row: StoredOperation): Operation {
     type: row.type,
     description: row.description,
     createdAt: row.createdAt,
-    ...(row.reversesOperationId ? { reversesOperationId: row.reversesOperationId } : {}),
+    ...(row.effectiveAt ? { effectiveAt: row.effectiveAt } : {}),
+    ...(row.reversesOperationId
+      ? { reversesOperationId: row.reversesOperationId }
+      : {}),
     ...(row.details ? { details: row.details } : {}),
     entries: row.entries,
-  }
+  };
 }
 
 function cloneOperation(operation: Operation): Operation {
