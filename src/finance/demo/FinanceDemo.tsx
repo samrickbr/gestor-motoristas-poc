@@ -11,6 +11,7 @@ import { deliverPending } from '../sync/outboxSync'
 import { SimulatedOutboxTransport, type SimulatedTransportMode } from '../sync/simulatedTransport'
 import { createUuidV4 } from '../../utils/uuid'
 import FinanceConcurrencyPanel from './FinanceConcurrencyPanel'
+import BackupExportPanel from '../backup/BackupExportPanel'
 
 const repository = createLedgerRepository()
 const simulatedTransport = new SimulatedOutboxTransport()
@@ -158,6 +159,7 @@ export default function FinanceDemo() {
         <h1>Diário financeiro local</h1>
         <p>Operações imutáveis em partidas balanceadas, armazenadas neste dispositivo.</p>
       </header>
+      <BackupExportPanel />
       <section className="form-card">
         <span className="section-label">CENÁRIOS</span>
         <h2>Registrar operações de demonstração</h2>

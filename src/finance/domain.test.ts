@@ -58,6 +58,26 @@ describe('regras do diário financeiro', () => {
     ] })).toThrow(/inteiro positivo/)
   })
 
+  it('mantém limites seguros para centavos, totais e projeções financeiras', () => {
+    const unsafeCents = Number.MAX_SAFE_INTEGER + 1
+    expect(() => operation({ entries: [
+      { accountId: 'cash', side: 'debit', amountCents: unsafeCents, currency: 'BRL' },
+      { accountId: 'revenue', side: 'credit', amountCents: unsafeCents, currency: 'BRL' },
+    ] })).toThrow(/inteiro positivo/)
+
+    expect(() => operation({ entries: [
+      { accountId: 'cash', side: 'debit', amountCents: Number.MAX_SAFE_INTEGER, currency: 'BRL' },
+      { accountId: 'cash', side: 'debit', amountCents: 1, currency: 'BRL' },
+      { accountId: 'revenue', side: 'credit', amountCents: Number.MAX_SAFE_INTEGER, currency: 'BRL' },
+      { accountId: 'revenue', side: 'credit', amountCents: 1, currency: 'BRL' },
+    ] })).toThrow(/total das partidas excede/)
+
+    expect(() => reconstructBalances([
+      { id: 'entry-1', operationId: 'op-1', accountId: 'cash', side: 'debit', amountCents: Number.MAX_SAFE_INTEGER, currency: 'BRL' },
+      { id: 'entry-2', operationId: 'op-2', accountId: 'cash', side: 'debit', amountCents: 1, currency: 'BRL' },
+    ])).toThrow(/saldo excede/)
+  })
+
   it('rejeita side e type inválidos em runtime', () => {
     const valid = operation()
     const invalidSide = structuredClone(valid) as unknown as OperationInput

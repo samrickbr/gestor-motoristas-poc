@@ -1,6 +1,12 @@
 export type Currency = 'BRL' | (string & {})
 export type EntrySide = 'debit' | 'credit'
-export type OperationType = 'revenue' | 'expense' | 'transfer' | 'reversal'
+export type OperationType = 'revenue' | 'expense' | 'transfer' | 'opening' | 'reserve' | 'release' | 'adjustment' | 'reversal'
+
+export interface OperationDetails {
+  category?: string
+  subcategory?: string
+  notes?: string
+}
 
 export interface Account {
   id: string
@@ -26,6 +32,7 @@ export interface Operation {
   description: string
   createdAt: string
   reversesOperationId?: string
+  details?: OperationDetails
   entries: EntryInput[]
 }
 
@@ -36,6 +43,7 @@ export interface OperationInput {
   description: string
   createdAt: string
   reversesOperationId?: string
+  details?: OperationDetails
   entries: EntryInput[]
 }
 
@@ -54,7 +62,7 @@ export function validateOperation(input: OperationInput): void {
       typeof input.idempotencyKey !== 'string' || !input.idempotencyKey.trim()) {
     throw new Error('Operação e chave de idempotência são obrigatórias.')
   }
-  if (!['revenue', 'expense', 'transfer', 'reversal'].includes(input.type)) {
+  if (!['revenue', 'expense', 'transfer', 'opening', 'reserve', 'release', 'adjustment', 'reversal'].includes(input.type)) {
     throw new Error('Tipo de operação inválido.')
   }
   if (typeof input.description !== 'string' || !input.description.trim() ||
@@ -72,6 +80,16 @@ export function validateOperation(input: OperationInput): void {
     }
   } else if (hasReversalReference) {
     throw new Error('Somente uma operação de estorno pode referenciar outra operação.')
+  }
+  if (input.details !== undefined) {
+    if (input.details === null || typeof input.details !== 'object' || Array.isArray(input.details)) {
+      throw new Error('Detalhes da operação inválidos.')
+    }
+    for (const [key, value] of Object.entries(input.details)) {
+      if (!['category', 'subcategory', 'notes'].includes(key) || typeof value !== 'string' || value.length > 2000) {
+        throw new Error('Detalhes da operação inválidos.')
+      }
+    }
   }
   if (!Array.isArray(input.entries)) {
     throw new Error('As partidas da operação são obrigatórias.')
@@ -115,6 +133,7 @@ export function createOperation(input: OperationInput): Operation {
   return {
     ...input,
     description: input.description.trim(),
+    ...(input.details ? { details: { ...input.details } } : {}),
     entries: input.entries.map((entry) => ({ ...entry })),
   }
 }
@@ -181,6 +200,7 @@ export function operationFingerprint(operation: Operation): string {
     type: operation.type,
     description: operation.description,
     reversesOperationId: operation.reversesOperationId ?? null,
+    ...(operation.details ? { details: operation.details } : {}),
     entries: operation.entries.map(({ accountId, side, amountCents, currency }) => ({
       accountId,
       side,

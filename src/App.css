@@ -39,6 +39,60 @@
   margin-top: 18px;
 }
 
+.backup-export h2 { margin-bottom: 0; }
+
+.backup-recovery-flow {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.backup-warning {
+  padding: 12px;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  color: #78350f;
+  background: #fffbeb;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.backup-code-label {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.backup-recovery-code {
+  display: block;
+  padding: 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #0f172a;
+  background: #f8fafc;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.backup-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.backup-confirmation input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin: 0;
+}
+
 .finance-actions .button { margin-top: 0; }
 
 .finance-balances div {

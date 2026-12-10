@@ -12,7 +12,7 @@ import type { FinanceSnapshot, SnapshotCounts } from './snapshot'
 const MAGIC = new Uint8Array([0x47, 0x4d, 0x4c, 0x42, 0x4b, 0x55, 0x50, 0x00]) // GMLBKUP\0
 const PREFIX_SIZE = 14
 const FORMAT_VERSION = 1
-const SOURCE_SCHEMA_VERSION = 4
+type BackupSchemaVersion = 4 | 5
 const MAX_FILE_BYTES = 64 * 1024 * 1024
 const MAX_HEADER_BYTES = 4096
 const SALT_BYTES = 16
@@ -22,7 +22,7 @@ const HKDF_INFO = new TextEncoder().encode('gestor-motoristas/backup/v1/aes-gcm-
 
 interface BackupHeader {
   formatVersion: 1
-  sourceSchemaVersion: 4
+  sourceSchemaVersion: BackupSchemaVersion
   cipher: 'AES-256-GCM'
   kdf: 'HKDF-SHA-256'
   salt: string
@@ -32,7 +32,7 @@ interface BackupHeader {
 
 interface BackupManifest {
   formatVersion: 1
-  sourceSchemaVersion: 4
+  sourceSchemaVersion: BackupSchemaVersion
   createdAt: string
   counts: SnapshotCounts
   snapshotSha256: string
@@ -50,7 +50,7 @@ export interface BackupLimits {
 
 export interface InspectedBackup {
   readonly formatVersion: 1
-  readonly sourceSchemaVersion: 4
+  readonly sourceSchemaVersion: BackupSchemaVersion
   readonly prefix: Uint8Array
   readonly headerBytes: Uint8Array
   readonly header: BackupHeader
@@ -60,7 +60,7 @@ export interface InspectedBackup {
 
 export interface BackupPreview {
   formatVersion: 1
-  sourceSchemaVersion: 4
+  sourceSchemaVersion: BackupSchemaVersion
   createdAt: string
   counts: SnapshotCounts
   snapshotSha256: string
@@ -79,13 +79,17 @@ export async function createEncryptedBackup(
   if (await encodeRecoveryBytes(recoveryCode.bytes) !== recoveryCode.text) {
     throw new Error('Objeto de código de recuperação inválido ou divergente.')
   }
+  if (!snapshot || (snapshot.schemaVersion !== 4 && snapshot.schemaVersion !== 5) || !Array.isArray(snapshot.operations) ||
+      !Array.isArray(snapshot.entries) || !Array.isArray(snapshot.outbox) || !Array.isArray(snapshot.sync_state)) {
+    throw new Error('Snapshot não contém o schema e as quatro stores esperadas.')
+  }
   if (!isCanonicalIsoDate(createdAt)) throw new Error('Data de criação deve estar em ISO 8601 UTC canônico.')
   const cryptoApi = requireCryptoWithRandom()
   const salt = cryptoApi.getRandomValues(new Uint8Array(SALT_BYTES))
   const nonce = cryptoApi.getRandomValues(new Uint8Array(NONCE_BYTES))
   const header: BackupHeader = {
     formatVersion: FORMAT_VERSION,
-    sourceSchemaVersion: SOURCE_SCHEMA_VERSION,
+    sourceSchemaVersion: snapshot.schemaVersion,
     cipher: 'AES-256-GCM',
     kdf: 'HKDF-SHA-256',
     salt: bytesToHex(salt),
@@ -96,10 +100,6 @@ export async function createEncryptedBackup(
   const availablePlaintextBytes = MAX_FILE_BYTES - PREFIX_SIZE - headerBytes.length - TAG_BITS / 8
   if (availablePlaintextBytes < 0) throw new Error('Cabeçalho excede o limite de tamanho permitido.')
 
-  if (!snapshot || snapshot.schemaVersion !== SOURCE_SCHEMA_VERSION || !Array.isArray(snapshot.operations) ||
-      !Array.isArray(snapshot.entries) || !Array.isArray(snapshot.outbox) || !Array.isArray(snapshot.sync_state)) {
-    throw new Error('Snapshot não contém o schema e as quatro stores esperadas.')
-  }
   const counts: SnapshotCounts = {
     operations: snapshot.operations.length,
     entries: snapshot.entries.length,
@@ -113,7 +113,7 @@ export async function createEncryptedBackup(
   const payload: BackupPayload = {
     manifest: {
       formatVersion: FORMAT_VERSION,
-      sourceSchemaVersion: SOURCE_SCHEMA_VERSION,
+      sourceSchemaVersion: snapshot.schemaVersion,
       createdAt,
       counts,
       snapshotSha256: '0'.repeat(64),
@@ -181,7 +181,7 @@ export async function inspectBackupEnvelope(
   }
   return {
     formatVersion: FORMAT_VERSION,
-    sourceSchemaVersion: SOURCE_SCHEMA_VERSION,
+    sourceSchemaVersion: header.sourceSchemaVersion,
     prefix,
     headerBytes,
     header,
@@ -243,7 +243,11 @@ export async function importAndValidateBackup(
   const code = await parseRecoveryCode(recoveryCodeText)
   try {
     const plaintext = await decryptBackupPayload(file, inspected, code)
-    return await validateBackupPayload(plaintext)
+    const validated = await validateBackupPayload(plaintext)
+    if (validated.preview.sourceSchemaVersion !== inspected.sourceSchemaVersion) {
+      throw new Error('Schema do snapshot diverge do cabeçalho autenticado do backup.')
+    }
+    return validated
   } finally {
     code.bytes.fill(0)
   }
@@ -270,8 +274,9 @@ async function validatePayload(value: unknown): Promise<ValidatedBackup> {
   assertKeys(value.manifest, ['formatVersion', 'sourceSchemaVersion', 'createdAt', 'counts', 'snapshotSha256'], 'manifest')
   const manifest = value.manifest as unknown as BackupManifest
   const snapshot = value.snapshot as unknown as FinanceSnapshot
-  if (manifest.formatVersion !== FORMAT_VERSION || manifest.sourceSchemaVersion !== SOURCE_SCHEMA_VERSION ||
-      snapshot.schemaVersion !== SOURCE_SCHEMA_VERSION || !isCanonicalIsoDate(manifest.createdAt)) {
+  if (manifest.formatVersion !== FORMAT_VERSION ||
+      (manifest.sourceSchemaVersion !== 4 && manifest.sourceSchemaVersion !== 5) ||
+      snapshot.schemaVersion !== manifest.sourceSchemaVersion || !isCanonicalIsoDate(manifest.createdAt)) {
     throw new Error('Versão ou data ISO UTC canônica do manifesto inválida.')
   }
   const counts = validateFinanceSnapshot(snapshot)
@@ -283,7 +288,7 @@ async function validatePayload(value: unknown): Promise<ValidatedBackup> {
   return {
     preview: {
       formatVersion: FORMAT_VERSION,
-      sourceSchemaVersion: SOURCE_SCHEMA_VERSION,
+      sourceSchemaVersion: manifest.sourceSchemaVersion,
       createdAt: manifest.createdAt,
       counts,
       snapshotSha256,
@@ -297,7 +302,7 @@ function validateHeader(value: unknown): BackupHeader {
   const keys = Object.keys(value).sort()
   const expected = ['cipher', 'formatVersion', 'kdf', 'nonce', 'salt', 'sourceSchemaVersion', 'tagLength'].sort()
   if (canonicalizeJson(keys) !== canonicalizeJson(expected) ||
-      value.formatVersion !== FORMAT_VERSION || value.sourceSchemaVersion !== SOURCE_SCHEMA_VERSION ||
+      value.formatVersion !== FORMAT_VERSION || (value.sourceSchemaVersion !== 4 && value.sourceSchemaVersion !== 5) ||
       value.cipher !== 'AES-256-GCM' || value.kdf !== 'HKDF-SHA-256' || value.tagLength !== TAG_BITS ||
       typeof value.salt !== 'string' || !/^[0-9a-f]{32}$/.test(value.salt) ||
       typeof value.nonce !== 'string' || !/^[0-9a-f]{24}$/.test(value.nonce)) {

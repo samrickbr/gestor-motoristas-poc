@@ -1,8 +1,8 @@
 ﻿{
   "id": "/",
-  "name": "Gestor de Motoristas",
-  "short_name": "Gestor Motoristas",
-  "description": "Controle financeiro para motoristas.",
+  "name": "RIC — Rotina e Controle",
+  "short_name": "RIC",
+  "description": "Controle financeiro local para motoristas.",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",

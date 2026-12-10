@@ -125,11 +125,23 @@ describe('canonicalização e integridade do snapshot', () => {
     expect(await digestSnapshot(first)).toBe(await digestSnapshot(second))
   })
 
-  it('rejeita números não finitos e inteiros inseguros', () => {
-    expect(() => canonicalizeJson({ value: Number.NaN })).toThrow(/não finito/)
-    expect(() => canonicalizeJson({ value: Number.POSITIVE_INFINITY })).toThrow(/não finito/)
-    expect(() => canonicalizeJson({ value: Number.MAX_SAFE_INTEGER + 1 })).toThrow(/limite seguro/)
+  it('rejeita números não finitos e serializa inteiros finitos fora da faixa segura', () => {
+    for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(() => canonicalizeJson({ value })).toThrow(/não finito/)
+      expect(() => measureCanonicalJsonUtf8({ value }, 100)).toThrow(/não finito/)
+    }
+    expect(canonicalizeJson({ value: Number.MAX_SAFE_INTEGER + 1 })).toBe('{"value":9007199254740992}')
     expect(() => canonicalizeJson(new Array(1))).toThrow(/Valor ausente em array/)
+  })
+
+  it('serializa números finitos pela representação ECMAScript e mede seus bytes UTF-8', () => {
+    const value = { large: 1e30, negativeZero: -0, numbers: [1e-7, 1e-6, 1e21, 1.25] }
+    const json = canonicalizeJson(value)
+
+    expect(json).toBe('{"large":1e+30,"negativeZero":0,"numbers":[1e-7,0.000001,1e+21,1.25]}')
+    expect(canonicalizeJson(1e30)).toBe('1e+30')
+    expect(measureCanonicalJsonUtf8(value, 1024)).toBe(new TextEncoder().encode(json).length)
+    expect(measureCanonicalJsonUtf8(1e30, 16)).toBe(new TextEncoder().encode('1e+30').length)
   })
 
   it('rejeita acessores de índice sem executar getter ou setter', () => {

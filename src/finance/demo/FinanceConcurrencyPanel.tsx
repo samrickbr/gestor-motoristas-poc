@@ -106,25 +106,32 @@ async function readIntegrity(first: LedgerRepository, second: LedgerRepository):
     second.getOutboxEvents(),
     second.getOutboxCursor(),
   ])
-  const orderedEvents = [...events].sort((left, right) => left.sequence - right.sequence)
-  const uniqueSequences = new Set(orderedEvents.map((event) => event.sequence)).size === orderedEvents.length
-  const contiguousSequences = orderedEvents.every((event, index) => event.sequence === index + 1)
-  const eventBySequence = new Map(orderedEvents.map((event) => [event.sequence, event]))
+  const deviceId = events.find((event) => event.deviceId)?.deviceId
+  const hasDeviceEvents = deviceId !== undefined
+  const eventOrder = (event: OutboxEvent) => hasDeviceEvents
+    ? event.sequence
+    : event.localSequence ?? event.sequence
+  const orderedEvents = events
+    .filter((event) => hasDeviceEvents ? event.deviceId === deviceId : event.deviceId === undefined)
+    .sort((left, right) => eventOrder(left) - eventOrder(right))
+  const uniqueSequences = new Set(orderedEvents.map(eventOrder)).size === orderedEvents.length
+  const contiguousSequences = orderedEvents.every((event, index) => eventOrder(event) === index + 1)
+  const eventBySequence = new Map(orderedEvents.map((event) => [eventOrder(event), event]))
   let expectedCursor = 0
   while (eventBySequence.get(expectedCursor + 1)?.status === 'acked') expectedCursor++
   const cursorMatches = cursor === expectedCursor
   const checks = [
-    uniqueSequences ? 'Sequências únicas' : 'Há sequências repetidas',
-    contiguousSequences ? 'Sequências contínuas' : 'Há lacuna na sequência da outbox',
-    cursorMatches ? 'Cursor corresponde aos ACKs contínuos' : `Cursor divergente (esperado ${expectedCursor})`,
+    uniqueSequences ? hasDeviceEvents ? 'Sequências únicas por dispositivo' : 'Ordem local histórica única' : hasDeviceEvents ? 'Há sequências repetidas no dispositivo' : 'Há posições locais repetidas',
+    contiguousSequences ? hasDeviceEvents ? 'Sequência do dispositivo contínua' : 'Ordem local histórica contínua' : hasDeviceEvents ? 'Há lacuna na sequência do dispositivo' : 'Há lacuna na ordem local histórica',
+    cursorMatches ? hasDeviceEvents ? 'ACK corresponde ao prefixo contínuo do dispositivo' : 'ACK legado corresponde à ordem local histórica' : `ACK divergente (prefixo esperado ${expectedCursor})`,
   ]
   return {
     operations: operations.length,
     entries: entries.length,
     events: events.length,
     sequences: orderedEvents.length
-      ? orderedEvents.map((event) => `${event.sequence}:${event.status === 'acked' ? 'ACK' : 'pendente'}`).join(' · ')
-      : 'Nenhum evento',
+      ? orderedEvents.map((event) => `${eventOrder(event)}:${event.status === 'acked' ? 'ACK' : 'pendente'}`).join(' · ')
+      : events.length ? 'Somente eventos históricos sem sequência de dispositivo' : 'Nenhum evento',
     cursor,
     consistent: uniqueSequences && contiguousSequences && cursorMatches,
     checks,
@@ -239,7 +246,7 @@ export default function FinanceConcurrencyPanel({ onPersisted }: { onPersisted: 
         attempts = [...setup]
         if (setup.every((attempt) => attempt.outcome === 'sucesso')) {
           const ids = new Set(operations.map((operation) => operation.id))
-          const ownEvents = (await second.getOutboxEvents()).filter((event) => ids.has(event.operationId))
+          const ownEvents = (await second.getOutboxEvents()).filter((event) => event.operationId !== undefined && ids.has(event.operationId))
           if (ownEvents.length !== 2) {
             attempts.push({ label: 'Preparar ACKs', outcome: 'falha', detail: `Esperados 2 eventos desta rodada; encontrados ${ownEvents.length}.` })
           } else {

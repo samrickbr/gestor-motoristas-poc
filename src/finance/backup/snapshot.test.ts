@@ -100,11 +100,11 @@ describe('snapshot financeiro de backup', () => {
     const after = await repository.createConsistentSnapshot()
     expect(before).toEqual(after)
     expect(before).toMatchObject({
-      schemaVersion: 4,
+      schemaVersion: 5,
       operations: [{ id: 'snap-op-1' }],
       entries: [{ operationId: 'snap-op-1' }, { operationId: 'snap-op-1' }],
-      outbox: [{ sequence: 1, status: 'pending' }],
-      sync_state: [{ key: 'state', nextSequence: 2, cursor: 0 }],
+      outbox: [{ sequence: 1, localSequence: 1, deviceId: expect.any(String), eventType: 'financial_operation.created', payloadVersion: 1, status: 'pending' }],
+      sync_state: [{ key: 'state', nextSequence: 2, nextDeviceSequence: 2, cursor: 0 }],
     })
   })
 
@@ -129,7 +129,7 @@ describe('snapshot financeiro de backup', () => {
     })
   })
 
-  it('aceita operação legada sem evento de outbox após migração v3→v4', async () => {
+  it('aceita operação legada sem evento de outbox após migração v3→v5', async () => {
     const name = `backup-legacy-${createUuidV4()}`
     names.push(name)
     const legacyOperation = operation('legacy-op', 'legacy-key')

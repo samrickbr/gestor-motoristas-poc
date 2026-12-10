@@ -1,113 +1,42 @@
-# AGENTS.md — Gestor de Motoristas POC
+# AGENTS.md — RIC local
 
-## 1. Papel do Codex
+## Papel e escopo autorizado
 
-Atue como implementador técnico. O responsável pelo produto é o usuário; decisões de escopo e arquitetura pertencem a ele.
+Atue como implementador técnico. O usuário é responsável pelo produto e autorizou expressamente iniciar o aplicativo real do RIC. As Etapas 1 e 2 estão autorizadas: núcleo financeiro local, planejamento, ajuste de saldo, contas previstas, metas, cofres e orçamentos, conforme os limites dos pedidos correspondentes.
 
-Antes de implementar:
-- Leia este arquivo e o README.
-- Inspecione a estrutura e o código existente.
-- Apresente um plano curto, arquivos que pretende criar/alterar e estratégia de testes.
-- Não comece alterações fora da tarefa explicitamente solicitada.
+Não transformar esta etapa em outra POC nem iniciar etapas futuras do RIC sem autorização. Jornada permanece indisponível sem conteúdo simulado. Mais pode conter preferências, backup B.2.2 e referências históricas existentes.
 
-## 2. Contexto do projeto
+## Contexto e preservação
 
-Protótipo descartável em:
-`E:\Projetos\gestor-motoristas-poc`
+- Projeto React, TypeScript, Vite, PWA com Service Worker manual e IndexedDB.
+- Reutilizar o domínio financeiro e `LedgerRepository` existentes. Não criar uma segunda fonte de verdade para saldos.
+- Preservar operações existentes e funcionalidades de POC-01 a POC-06 B.2.2. Nunca limpar, reinicializar ou apagar dados persistidos.
+- Se necessário, fazer apenas migração aditiva e compatível.
+- POC-01 a POC-05 permanecem como referência histórica. Não ampliar ferramentas ou cenários de demonstração sem pedido.
+- Preservar criptografia e formato de exportação B.2.2; backups antigos devem continuar válidos.
 
-Projeto independente do SIGIN.
+## Regras técnicas
 
-Stack existente:
-- React
-- TypeScript
-- Vite
-- PWA com Manifest e Service Worker manual
-- IndexedDB
+- Valores em centavos inteiros seguros; nunca calcular dinheiro com ponto flutuante.
+- Operações contábeis balanceadas por moeda e commits atômicos entre operação, partidas, outbox e estado.
+- Diário append-only, idempotência, proteção de estorno e reconstrução dos saldos a partir das partidas.
+- Carteiras podem ser editadas ou desativadas, mas sua identidade e o histórico financeiro confirmado são preservados.
+- Abertura inicial é posição de abertura, não receita. Reserva de capital é transferência entre contas de saldo livre e reservado, não despesa.
+- Persistência local/offline; sem backend, Firebase, serviços pagos, pagamentos ou autenticação.
+- Não adicionar dependências sem justificativa e aprovação específica.
+- Não alterar o SIGIN.
 
-POC-01 e POC-02 foram validadas em dispositivos reais/emulador. Não recriar nem remover essas funcionalidades.
+## Qualidade e validação
 
-## 3. Escopo autorizado: POC-03
+- TypeScript explícito, interface mobile-first, acessível e responsiva.
+- Mostrar carregamento, erro, sucesso e estados vazios. Confirmar operações financeiras antes de persistir.
+- Preservar os três temas e tokens semânticos.
+- Executar testes pertinentes e a suíte existente, `npm run lint`, `npm run build` e `git diff --check` ao concluir a etapa.
+- Não declarar validação sem apresentar resultados observados.
 
-Implementar o núcleo local de um diário financeiro, com domínio independente da interface e do IndexedDB.
+## Git e entrega
 
-Requisitos:
-- Operações financeiras e respectivas partidas contábeis.
-- Valores BRL representados em centavos inteiros. Nunca usar ponto flutuante para valores monetários.
-- Cada operação deve gerar partidas balanceadas por moeda.
-- Diário append-only: operações confirmadas não podem ser editadas ou apagadas.
-- Estorno deve gerar nova operação inversa, vinculada à original.
-- Saldo deve ser uma projeção reconstruível a partir das partidas.
-- Idempotência para impedir duplicação de operações.
-- Persistência atômica da operação e de suas partidas em uma transação IndexedDB.
-
-Cenários obrigatórios:
-1. Receita de R$ 100,00.
-2. Despesa de R$ 30,00.
-3. Transferência de R$ 20,00 entre contas.
-4. Rejeição de operação desbalanceada.
-5. Estorno da receita.
-6. Reconstrução de saldo após reinício.
-7. Repetição da mesma chave de idempotência sem duplicação.
-
-## 4. Sequência de implementação
-
-1. Modelar o domínio financeiro sem dependência de React ou IndexedDB.
-2. Implementar e testar as regras do diário.
-3. Criar adaptador IndexedDB separado.
-4. Garantir atomicidade entre operação e partidas.
-5. Criar interface técnica mínima para demonstrar os cenários.
-6. Validar funcionamento offline em iPhone e Android.
-
-Não misturar regras financeiras com componentes visuais.
-
-## 5. Restrições
-
-Não fazer sem autorização específica:
-- Firebase, Cloud Run, Supabase ou qualquer serviço remoto.
-- API ou backend.
-- Autenticação ou cadastro de usuários.
-- Integração com pagamentos.
-- Serviços pagos ou configuração de billing.
-- Publicação em lojas.
-- Alterações no SIGIN.
-- Reestruturação geral do projeto.
-- Escolha definitiva de arquitetura ou fornecedor.
-
-Não adicionar dependências sem apresentar justificativa e solicitar aprovação.
-
-Não alterar ou remover o comportamento validado da PWA, Service Worker e POC-02, salvo necessidade demonstrada e aprovada.
-
-Não utilizar dados financeiros reais.
-
-## 6. Qualidade e integridade
-
-- TypeScript com tipagem explícita.
-- Tratar erros de persistência e transações.
-- Não converter valores monetários para ponto flutuante.
-- Não permitir alteração ou exclusão de fatos financeiros confirmados.
-- Garantir idempotência.
-- Garantir balanceamento das partidas.
-- Testes automatizados para os cenários definidos.
-- Executar lint e build ao concluir.
-- Não declarar testes aprovados sem apresentar os resultados.
-
-## 7. Git e entregas
-
-- Não executar commit, push, reset ou alteração de branch.
-- Não apagar arquivos sem autorização.
-- Manter alterações restritas ao protótipo.
-- Ao concluir, apresentar:
-  - resumo das mudanças;
-  - arquivos criados e alterados;
-  - decisões técnicas tomadas;
-  - testes executados e resultados;
-  - limitações e pendências;
-  - comandos para validação manual.
-
-## 8. Limite da autorização
-
-A autorização atual cobre exclusivamente a POC-03 descrita neste documento.
-
-A conclusão da POC não representa aprovação da arquitetura final, escolha de backend, fornecedor de nuvem ou autorização para iniciar o MVP comercial.
-
-Decisões estruturais continuam condicionadas à aprovação do usuário e ao fechamento da RIC-9 no Linear.
+- Não fazer commit, push, merge, deploy, reset nem mudança de branch.
+- Preservar modificações preexistentes no workspace.
+- Relatar comportamento implementado, arquivos principais, validações, migrações, limitações e instruções de uso.
+- Não utilizar dados financeiros reais.

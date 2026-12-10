@@ -39,7 +39,6 @@ export function measureCanonicalJsonUtf8(value: unknown, maxBytes: number): numb
     if (typeof current === 'string') { addString(current, path); return }
     if (typeof current === 'number') {
       if (!Number.isFinite(current)) throw new Error(`Número não finito em ${path}.`)
-      if (Number.isInteger(current) && !Number.isSafeInteger(current)) throw new Error(`Inteiro fora do limite seguro em ${path}.`)
       add(JSON.stringify(current).length, path)
       return
     }
@@ -93,9 +92,6 @@ function serialize(value: unknown, path: string): string {
   }
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) throw new Error(`Número não finito em ${path}.`)
-    if (Number.isInteger(value) && !Number.isSafeInteger(value)) {
-      throw new Error(`Inteiro fora do limite seguro em ${path}.`)
-    }
     return JSON.stringify(value)
   }
   if (Array.isArray(value)) {

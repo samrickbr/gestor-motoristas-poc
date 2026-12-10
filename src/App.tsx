@@ -10,6 +10,7 @@ import {
 } from './storage/indexedDb'
 import './App.css'
 import FinanceDemo from './finance/demo/FinanceDemo'
+import RicApp from './finance/ric/RicApp'
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat('pt-BR', {
@@ -303,17 +304,7 @@ function StorageDemo() {
 }
 
 function App() {
-  const [view, setView] = useState<'poc02' | 'poc03'>('poc03')
-
-  return (
-    <>
-      <nav className="demo-nav" aria-label="Demonstrações">
-        <button type="button" aria-pressed={view === 'poc03'} onClick={() => setView('poc03')}>POC-03 · Diário financeiro</button>
-        <button type="button" aria-pressed={view === 'poc02'} onClick={() => setView('poc02')}>POC-02 · Persistência local</button>
-      </nav>
-      {view === 'poc03' ? <FinanceDemo /> : <StorageDemo />}
-    </>
-  )
+  return <RicApp renderLegacyStorage={() => <><h3>Persistência local · POC-02</h3><StorageDemo /></>} renderLegacyFinance={() => <FinanceDemo />} />
 }
 
 export default App
